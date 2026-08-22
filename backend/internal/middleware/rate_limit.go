@@ -2,6 +2,7 @@ package middleware
 
 import (
 	"strconv"
+	"sync"
 	"time"
 
 	"github.com/gin-gonic/gin"
@@ -14,8 +15,12 @@ type rateWindow struct {
 	Count   int
 }
 
-// sharedWindows 是所有限流器共用的窗口表，按客户端 IP 维度记录计数。
-var sharedWindows = make(map[string]rateWindow)
+// sharedWindows 是所有限流器共用的窗口表，按 "scope:clientIP" 维度记录计数。
+// 并发请求会同时读写它，因此所有访问都必须在 sharedMu 锁内进行。
+var (
+	sharedWindows = make(map[string]rateWindow)
+	sharedMu      sync.Mutex
+)
 
 type RateLimiter struct {
 	limit  int
@@ -30,21 +35,26 @@ func NewRateLimiter(scope string, limit int, window time.Duration) *RateLimiter 
 func (l *RateLimiter) Middleware() gin.HandlerFunc {
 	return func(c *gin.Context) {
 		now := time.Now()
-		key := c.ClientIP()
+		key := l.scope + ":" + c.ClientIP()
+
+		sharedMu.Lock()
 		entry, exists := sharedWindows[key]
-		if !exists || now.Sub(entry.Started) >= l.window*2 {
+		if !exists || now.Sub(entry.Started) >= l.window {
 			entry = rateWindow{Started: now}
 		}
 		entry.Count++
 		sharedWindows[key] = entry
-		remaining := l.limit - entry.Count
-		reset := entry.Started.Add(l.window)
 		if len(sharedWindows) > 2048 {
 			l.pruneLocked(now)
 		}
+		sharedMu.Unlock()
+
+		remaining := l.limit - entry.Count
 		if remaining < 0 {
 			remaining = 0
 		}
+		reset := entry.Started.Add(l.window)
+
 		c.Header("X-RateLimit-Limit", strconv.Itoa(l.limit))
 		c.Header("X-RateLimit-Remaining", strconv.Itoa(remaining))
 		c.Header("X-RateLimit-Reset", strconv.FormatInt(reset.Unix(), 10))
@@ -57,9 +67,10 @@ func (l *RateLimiter) Middleware() gin.HandlerFunc {
 	}
 }
 
+// pruneLocked 清理过期窗口，调用方必须已持有 sharedMu。
 func (l *RateLimiter) pruneLocked(now time.Time) {
 	for key, entry := range sharedWindows {
-		if now.Sub(entry.Started) >= l.window*2 {
+		if now.Sub(entry.Started) >= l.window {
 			delete(sharedWindows, key)
 		}
 	}

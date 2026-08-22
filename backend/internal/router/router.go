@@ -60,7 +60,8 @@ func New(cfg config.Config, db *gorm.DB, logger *slog.Logger) *gin.Engine {
 	registerVentilationNodeRoutes(protected, nodeHandler)
 	registerAirwayEdgeRoutes(protected, edgeHandler)
 	registerFanScenarioRoutes(protected, scenarioHandler)
-	runLimiter := loginLimiter
+	// 登录与推演各自独立的限流器（scope 不同，计数互不影响），避免登录重试把推演接口连带 429。
+	runLimiter := middleware.NewRateLimiter("simulation", 6, time.Minute)
 	registerSimulationRoutes(protected, runHandler, runLimiter)
 
 	engine.NoRoute(func(c *gin.Context) {
