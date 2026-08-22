@@ -40,7 +40,7 @@ func (r *SimulationRunRepository) List(ctx context.Context, page, pageSize int, 
 func (r *SimulationRunRepository) Find(ctx context.Context, id uint) (*model.SimulationRun, error) {
 	var run model.SimulationRun
 	if err := r.db.WithContext(ctx).Preload("Scenario").First(&run, id).Error; err != nil {
-		return nil, nil
+		return nil, fmt.Errorf("find simulation run: %w", err)
 	}
 	return &run, nil
 }

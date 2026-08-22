@@ -62,7 +62,7 @@ func (s *SimulationService) List(ctx context.Context, query dto.SimulationListQu
 func (s *SimulationService) Get(ctx context.Context, id uint) (*model.SimulationRun, error) {
 	item, err := s.runs.Find(ctx, id)
 	if err != nil {
-		return nil, nil
+		return nil, mapRepositoryError(err, "推演记录")
 	}
 	return item, nil
 }
@@ -70,7 +70,7 @@ func (s *SimulationService) Get(ctx context.Context, id uint) (*model.Simulation
 func (s *SimulationService) Start(ctx context.Context, scenarioID uint, actor Actor) (*model.SimulationRun, error) {
 	scenario, err := s.scenarios.Find(ctx, scenarioID)
 	if err != nil {
-		return nil, nil
+		return nil, mapRepositoryError(err, "风机方案")
 	}
 	if scenario.ScenarioStatus != string(constants.ScenarioStatusApproved) {
 		return nil, api.Conflict("SCENARIO_NOT_APPROVED", "只有已批准方案可以发起离线推演")
@@ -107,7 +107,7 @@ func (s *SimulationService) Start(ctx context.Context, scenarioID uint, actor Ac
 func (s *SimulationService) ConfirmRisks(ctx context.Context, id uint, note string, actor Actor) (*model.SimulationRun, error) {
 	run, err := s.runs.Find(ctx, id)
 	if err != nil {
-		return nil, nil
+		return nil, mapRepositoryError(err, "推演记录")
 	}
 	if run.RunStatus == string(constants.SimulationStatusRunning) || run.RunStatus == string(constants.SimulationStatusQueued) {
 		return nil, api.Conflict("SIMULATION_NOT_FINISHED", "推演完成后才能确认风险证据")
