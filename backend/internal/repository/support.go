@@ -64,17 +64,24 @@ func (r *SupportRepository) WriteAudit(ctx context.Context, record AuditRecord) 
 
 func (r *SupportRepository) ListAudits(ctx context.Context, page, pageSize int, entityType, action, actor, status string, from, to *time.Time) ([]model.AuditEvent, int64, error) {
 	query := r.db.WithContext(ctx).Model(&model.AuditEvent{})
-	if entityType != "" {
+	if entityType = strings.TrimSpace(entityType); entityType != "" {
 		query = query.Where("entity_type = ?", entityType)
 	}
-	if action != "" {
-		query = query.Where("action = ?", action)
+	if action = strings.TrimSpace(action); action != "" {
+		query = query.Where("action LIKE ?", action+"%")
 	}
-	if actor != "" {
-		query = query.Where("actor_email = ?", actor)
+	if actor = strings.TrimSpace(actor); actor != "" {
+		query = query.Where("LOWER(actor_email) LIKE ?", "%"+strings.ToLower(actor)+"%")
 	}
-	if status != "" {
-		query = query.Where("before_state LIKE ?", "%\"scenario_status\":\""+status+"\"%")
+	if status = strings.TrimSpace(status); status != "" {
+		// 各实体的状态字段名不同（scenario_status / run_status / status），
+		// 且 JSON 序列化后键值对间距不定，因此用容错的 LIKE 模式，
+		// 同时检索 before_state 与 after_state。
+		keyPattern := "%\"" + status + "\"%"
+		query = query.Where(
+			"before_state LIKE ? OR after_state LIKE ?",
+			keyPattern, keyPattern,
+		)
 	}
 	if from != nil {
 		query = query.Where("created_at >= ?", from.UTC())

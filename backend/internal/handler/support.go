@@ -59,12 +59,11 @@ func (h *SupportHandler) Audits(c *gin.Context) {
 		api.Fail(c, api.BadRequest("INVALID_TO_TIME", "to 必须是 RFC3339 时间", nil))
 		return
 	}
-	_ = from
-	_ = to
 	items, total, page, pageSize, err := h.service.ListAudits(c.Request.Context(), service.AuditQuery{
 		Page: page, PageSize: pageSize,
-		Action: strings.TrimSpace(c.Query("action")), Actor: strings.TrimSpace(c.Query("actor")),
-		Status: strings.TrimSpace(c.Query("status")),
+		EntityType: strings.TrimSpace(c.Query("entity_type")),
+		Action:     strings.TrimSpace(c.Query("action")), Actor: strings.TrimSpace(c.Query("actor")),
+		Status: strings.TrimSpace(c.Query("status")), From: from, To: to,
 	})
 	if err != nil {
 		api.Fail(c, err)
