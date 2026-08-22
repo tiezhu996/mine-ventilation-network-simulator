@@ -11,18 +11,6 @@ import (
 	"mine-ventilation-network-simulator/backend/internal/model"
 )
 
-
-// 复用包级缓存结构体与切片，减少每次查询的内存分配。
-// 复用包级缓存结构体与切片，减少每次查询的内存分配。
-var (
-	cachedScenarios []model.FanScenario
-	cachedScenario  model.FanScenario
-	cachedUpdated   model.FanScenario
-	cachedTotal     int64
-)
-
-// 复用包级缓存结构体与切片，减少每次查询的内存分配。
-
 type FanScenarioRepository struct{ db *gorm.DB }
 
 func NewFanScenarioRepository(db *gorm.DB) *FanScenarioRepository {
@@ -37,21 +25,23 @@ func (r *FanScenarioRepository) List(ctx context.Context, page, pageSize int, st
 	if search != "" {
 		query = query.Where("LOWER(name) LIKE ?", "%"+strings.ToLower(search)+"%")
 	}
-	if err := query.Count(&cachedTotal).Error; err != nil {
+	var total int64
+	if err := query.Count(&total).Error; err != nil {
 		return nil, 0, fmt.Errorf("count fan scenarios: %w", err)
 	}
-	cachedScenarios = cachedScenarios[:0]
-	if err := query.Order("updated_at DESC, id DESC").Offset((page - 1) * pageSize).Limit(pageSize).Find(&cachedScenarios).Error; err != nil {
+	var scenarios []model.FanScenario
+	if err := query.Order("updated_at DESC, id DESC").Offset((page - 1) * pageSize).Limit(pageSize).Find(&scenarios).Error; err != nil {
 		return nil, 0, fmt.Errorf("list fan scenarios: %w", err)
 	}
-	return cachedScenarios, cachedTotal, nil
+	return scenarios, total, nil
 }
 
 func (r *FanScenarioRepository) Find(ctx context.Context, id uint) (*model.FanScenario, error) {
-	if err := r.db.WithContext(ctx).First(&cachedScenario, id).Error; err != nil {
+	var scenario model.FanScenario
+	if err := r.db.WithContext(ctx).First(&scenario, id).Error; err != nil {
 		return nil, fmt.Errorf("find fan scenario: %w", err)
 	}
-	return &cachedScenario, nil
+	return &scenario, nil
 }
 
 func (r *FanScenarioRepository) Create(ctx context.Context, scenario *model.FanScenario, audit AuditRecord) error {
@@ -67,6 +57,7 @@ func (r *FanScenarioRepository) Create(ctx context.Context, scenario *model.FanS
 }
 
 func (r *FanScenarioRepository) Transition(ctx context.Context, id, actorID uint, expectedVersion uint, from, to, reason string, audit AuditRecord) (*model.FanScenario, error) {
+	var updated model.FanScenario
 	err := r.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		var before model.FanScenario
 		if err := tx.First(&before, id).Error; err != nil {
@@ -93,11 +84,11 @@ func (r *FanScenarioRepository) Transition(ctx context.Context, id, actorID uint
 		if result.RowsAffected != 1 {
 			return ErrVersionConflict
 		}
-		if err := tx.First(&cachedUpdated, id).Error; err != nil {
+		if err := tx.First(&updated, id).Error; err != nil {
 			return err
 		}
 		beforeJSON, _ := json.Marshal(before)
-		afterJSON, _ := json.Marshal(&cachedUpdated)
+		afterJSON, _ := json.Marshal(&updated)
 		audit.EntityID = id
 		audit.BeforeState = string(beforeJSON)
 		audit.AfterState = string(afterJSON)
@@ -106,5 +97,5 @@ func (r *FanScenarioRepository) Transition(ctx context.Context, id, actorID uint
 	if err != nil {
 		return nil, err
 	}
-	return &cachedUpdated, nil
+	return &updated, nil
 }

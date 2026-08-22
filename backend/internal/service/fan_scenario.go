@@ -25,6 +25,9 @@ func NewFanScenarioService(scenarios *repository.FanScenarioRepository) *FanScen
 
 func (s *FanScenarioService) List(ctx context.Context, query dto.ScenarioListQuery) ([]model.FanScenario, int64, int, int, error) {
 	page, pageSize := normalizePage(query.Page, query.PageSize)
+	if query.Status != "" && !constants.ValidScenarioStatus(query.Status) {
+		return nil, 0, page, pageSize, api.BadRequest("INVALID_SCENARIO_STATUS", "方案状态筛选值无效", nil)
+	}
 	items, total, err := s.scenarios.List(ctx, page, pageSize, query.Status, strings.TrimSpace(query.Search))
 	if err != nil {
 		return nil, 0, page, pageSize, mapRepositoryError(err, "风机方案")
