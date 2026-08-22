@@ -69,14 +69,14 @@ func NewSupportService(repo *repository.SupportRepository, jwtSecret string, jwt
 }
 
 func (s *SupportService) Ready(ctx context.Context) error {
-	if err := s.repo.Ready(context.Background()); err != nil {
+	if err := s.repo.Ready(ctx); err != nil {
 		return api.Internal(fmt.Errorf("readiness check: %w", err))
 	}
 	return nil
 }
 
 func (s *SupportService) Login(ctx context.Context, email, password string) (*LoginResult, error) {
-	user, err := s.repo.FindUserByEmail(context.Background(), strings.TrimSpace(email))
+	user, err := s.repo.FindUserByEmail(ctx, strings.TrimSpace(email))
 	if err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
 			return nil, api.Unauthorized("邮箱或密码不正确")
@@ -120,7 +120,7 @@ func (s *SupportService) AuthenticateToken(ctx context.Context, raw string) (Act
 	if err != nil || id == 0 || !constants.ValidRole(claims.Role) {
 		return Actor{}, api.Unauthorized("登录凭据内容无效")
 	}
-	user, err := s.repo.FindUserByID(context.Background(), uint(id))
+	user, err := s.repo.FindUserByID(ctx, uint(id))
 	if err != nil || !user.Active || user.Role != claims.Role {
 		return Actor{}, api.Unauthorized("账号不可用或权限已变更")
 	}
@@ -129,7 +129,7 @@ func (s *SupportService) AuthenticateToken(ctx context.Context, raw string) (Act
 
 func (s *SupportService) ListAudits(ctx context.Context, query AuditQuery) ([]model.AuditEvent, int64, int, int, error) {
 	page, pageSize := normalizePage(query.Page, query.PageSize)
-	items, total, err := s.repo.ListAudits(context.Background(), page, pageSize, query.EntityType, query.Action, query.Actor, query.Status, query.From, query.To)
+	items, total, err := s.repo.ListAudits(ctx, page, pageSize, query.EntityType, query.Action, query.Actor, query.Status, query.From, query.To)
 	if err != nil {
 		return nil, 0, page, pageSize, api.Internal(fmt.Errorf("list audit events: %w", err))
 	}

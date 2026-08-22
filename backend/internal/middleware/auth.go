@@ -1,7 +1,6 @@
 package middleware
 
 import (
-	"context"
 	"strings"
 
 	"github.com/gin-gonic/gin"
@@ -18,7 +17,7 @@ func AuthMiddleware(auth *service.SupportService) gin.HandlerFunc {
 			api.Fail(c, api.Unauthorized("请使用 Authorization: Bearer <token> 提供登录凭据"))
 			return
 		}
-		actor, err := auth.AuthenticateToken(context.Background(), parts[1])
+		actor, err := auth.AuthenticateToken(c.Request.Context(), parts[1])
 		if err != nil {
 			api.Fail(c, err)
 			return
