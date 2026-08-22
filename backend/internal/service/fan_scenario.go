@@ -97,6 +97,10 @@ func validateFanCurve(points []dto.FanCurvePoint) error {
 	return nil
 }
 
+// authorizeTransition 按角色对每条合法迁移做二次校验。
+// 采用默认拒绝(default deny)：任何未被显式枚举的迁移一律禁止，
+// 避免新加状态或迁移时出现“漏写 case 即放行”的越权行为。
+// CanTransitionScenario 已先做状态层拦截，二者一致方可放行。
 func authorizeTransition(from, to constants.ScenarioStatus, role, reason string) error {
 	switch {
 	case from == constants.ScenarioStatusDraft && to == constants.ScenarioStatusPendingReview:
@@ -118,6 +122,10 @@ func authorizeTransition(from, to constants.ScenarioStatus, role, reason string)
 		if role != string(constants.RoleAdmin) {
 			return api.Forbidden("只有管理员可以归档已批准方案")
 		}
+	default:
+		// 状态层已拦截的非法迁移(approved->pending_review、archived->draft 等)
+		// 或未来新增但尚未授权的迁移，一律拒绝。
+		return api.Forbidden(fmt.Sprintf("方案不能从 %s 迁移到 %s", from, to))
 	}
 	return nil
 }

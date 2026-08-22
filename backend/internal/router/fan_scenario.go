@@ -13,5 +13,5 @@ func registerFanScenarioRoutes(group *gin.RouterGroup, h *handler.FanScenarioHan
 	scenarios.GET("", h.List)
 	scenarios.GET("/:id", h.Get)
 	scenarios.POST("", middleware.RBACMiddleware(string(constants.RoleEngineer), string(constants.RoleAdmin)), h.Create)
-	scenarios.POST("/:id/transition", middleware.RBACMiddleware(string(constants.RoleEngineer), string(constants.RoleReviewer)), h.Transition)
+	scenarios.POST("/:id/transition", middleware.RBACMiddleware(string(constants.RoleEngineer), string(constants.RoleReviewer), string(constants.RoleAdmin)), h.Transition)
 }
