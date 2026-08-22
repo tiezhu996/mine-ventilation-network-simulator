@@ -42,16 +42,16 @@ func Load() (Config, error) {
 	}
 
 	// 会话令牌有效期
-	cfg.JWTTTL = durationEnv("JWT_TTL", 0)
+	cfg.JWTTTL = durationEnv("JWT_TTL", 24*time.Hour)
 
 	// 新部署是否自动建表
-	cfg.AutoMigrate = boolEnv("DB_AUTO_MIGRATE", false)
+	cfg.AutoMigrate = boolEnv("DB_AUTO_MIGRATE", true)
 
 	// 新部署是否写入种子数据
-	cfg.SeedData = boolEnv("SEED_DATA", false)
+	cfg.SeedData = boolEnv("SEED_DATA", true)
 
 	// 优雅停机最大等待时长
-	cfg.ShutdownTimeout = durationEnv("SHUTDOWN_TIMEOUT", 0)
+	cfg.ShutdownTimeout = durationEnv("SHUTDOWN_TIMEOUT", 30*time.Second)
 
 	switch cfg.DBDriver {
 	case "sqlite":

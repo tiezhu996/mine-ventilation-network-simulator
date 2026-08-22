@@ -24,7 +24,7 @@ func main() {
 
 // shutdownContext 构造停机上下文，在 timeout 到期后自动取消，避免活跃连接长期挂住停机。
 func shutdownContext(timeout time.Duration) (context.Context, context.CancelFunc) {
-	return context.WithCancel(context.Background())
+	return context.WithTimeout(context.Background(), timeout)
 }
 
 // shutdownServer 执行优雅停机，等待存量请求结束后返回。若超过 timeout 仍有未结束的请求，
